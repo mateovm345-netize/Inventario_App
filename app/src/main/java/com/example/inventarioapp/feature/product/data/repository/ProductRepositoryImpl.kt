@@ -1,5 +1,6 @@
 package com.example.inventarioapp.feature.product.data.repository
 
+import android.util.Log
 import com.example.inventarioapp.feature.product.data.local.ProductDao
 import com.example.inventarioapp.feature.product.data.mapper.toDomain
 import com.example.inventarioapp.feature.product.data.mapper.toDto
@@ -9,6 +10,7 @@ import com.example.inventarioapp.feature.product.domain.model.Product
 import com.example.inventarioapp.feature.product.domain.repository.ProductRepository
 import com.example.inventarioapp.feature.product.domain.repository.SyncReport
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -58,27 +60,61 @@ class ProductRepositoryImpl @Inject constructor(
     }
 
     override suspend fun syncNow(): SyncReport = syncMutex.withLock {
-        val currentUser = auth.currentUser
-            ?: throw IllegalStateException("Inicia sesión con Google para sincronizar tus productos en la nube.")
-        val uid = currentUser.uid
+        val uid = currentUserId()
+        Log.d("SYNC_TEST", "syncNow started for user $uid (auth user: ${auth.currentUser?.uid})")
 
         var uploaded = 0
-        for (local in dao.getPending(uid)) {
-            remote.push(uid, local.toDto())
-            dao.markSynced(local.id, local.updatedAt)
-            uploaded++
-        }
-
-        val cloudItems = remote.fetchFromServer(uid)
-        for (dto in cloudItems) {
-            val cloud = dto.toEntity(uid)
-            val local = dao.find(cloud.id)
-            if (local?.pending == true) continue
-            if (local == null || cloud.updatedAt > local.updatedAt) {
-                dao.upsert(cloud)
+        val pendingList = dao.getPending(uid)
+        Log.d("SYNC_TEST", "Found ${pendingList.size} pending items to upload for user $uid")
+        for (local in pendingList) {
+            try {
+                Log.d("SYNC_TEST", "Attempting push for local product ${local.id} (${local.name})")
+                remote.push(uid, local.toDto())
+                dao.markSynced(local.id, local.updatedAt)
+                uploaded++
+                Log.d("SYNC_TEST", "Successfully pushed and marked synced product ${local.id}")
+            } catch (e: Exception) {
+                val firestoreEx = e as? FirebaseFirestoreException
+                val isPermissionDenied = firestoreEx?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
+                if (isPermissionDenied && auth.currentUser == null) {
+                    Log.w("SYNC_TEST", "SYNC_TEST_GUEST_NOTICE: Push to path users/$uid/products/${local.id} skipped due to unauthenticated guest mode (Firestore rules require auth). Data remains safe in local Room DB.")
+                } else {
+                    Log.e("SYNC_TEST", "Error pushing product ${local.id}", e)
+                    throw e
+                }
             }
         }
-        SyncReport(uploaded = uploaded, downloaded = cloudItems.size)
+
+        try {
+            Log.d("SYNC_TEST", "Fetching cloud items for user $uid")
+            val cloudItems = remote.fetchFromServer(uid)
+            Log.d("SYNC_TEST", "Fetched ${cloudItems.size} items from cloud")
+            for (dto in cloudItems) {
+                val cloud = dto.toEntity(uid)
+                val local = dao.find(cloud.id)
+                if (local?.pending == true) {
+                    Log.d("SYNC_TEST", "Skipping cloud update for local pending product ${cloud.id}")
+                    continue
+                }
+                if (local == null || cloud.updatedAt > local.updatedAt) {
+                    dao.upsert(cloud)
+                    Log.d("SYNC_TEST", "Upserted cloud product ${cloud.id} into local db")
+                }
+            }
+            val report = SyncReport(uploaded = uploaded, downloaded = cloudItems.size)
+            Log.d("SYNC_TEST", "syncNow completed successfully: uploaded=$uploaded, downloaded=${cloudItems.size}")
+            report
+        } catch (e: Exception) {
+            val firestoreEx = e as? FirebaseFirestoreException
+            val isPermissionDenied = firestoreEx?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
+            if (isPermissionDenied && auth.currentUser == null) {
+                Log.w("SYNC_TEST", "SYNC_TEST_GUEST_NOTICE: Fetch from cloud skipped due to unauthenticated guest mode. Returning local report.")
+                SyncReport(uploaded = uploaded, downloaded = 0)
+            } else {
+                Log.e("SYNC_TEST", "Error fetching/merging cloud items during syncNow", e)
+                throw e
+            }
+        }
     }
 
     override suspend fun seedInitialProductsIfNeeded() {

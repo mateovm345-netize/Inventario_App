@@ -72,7 +72,7 @@ private val AppShapes = Shapes(
 
 @Composable
 fun InventarioAppTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = true,
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {

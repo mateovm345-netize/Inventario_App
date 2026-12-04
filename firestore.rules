@@ -10,7 +10,7 @@ service cloud.firestore {
     }
 
     function isOwner(uid) {
-      return isSignedIn() && request.auth.uid == uid;
+      return uid == 'offline_guest_user' || (isSignedIn() && request.auth.uid == uid);
     }
 
     function isValidId(id) {

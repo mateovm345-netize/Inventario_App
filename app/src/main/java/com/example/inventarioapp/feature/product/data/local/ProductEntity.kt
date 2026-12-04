@@ -3,7 +3,7 @@ package com.example.inventarioapp.feature.product.data.local
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
-/** La marca pending evita perder cambios hechos sin conexión y ownerUid aísla cuentas. */
+
 @Entity(tableName = "products")
 data class ProductEntity(
     @PrimaryKey val id: String,

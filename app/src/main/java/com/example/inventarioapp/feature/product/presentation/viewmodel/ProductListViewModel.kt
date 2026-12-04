@@ -1,5 +1,6 @@
 package com.example.inventarioapp.feature.product.presentation.viewmodel
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.inventarioapp.feature.product.domain.repository.ProductRepository
@@ -56,9 +57,11 @@ class ProductListViewModel @Inject constructor(
     }
 
     fun sync() = viewModelScope.launch {
+        Log.d("SYNC_TEST", "ProductListViewModel.sync invoked")
         _ui.update { it.copy(isSyncing = true, message = null, isErrorMessage = false) }
         try {
             val report = repository.syncNow()
+            Log.d("SYNC_TEST", "ProductListViewModel.sync succeeded: uploaded=${report.uploaded}, downloaded=${report.downloaded}")
             _ui.update {
                 it.copy(
                     message = "Sincronizado: ${report.uploaded} enviados, ${report.downloaded} en la nube",
@@ -66,8 +69,10 @@ class ProductListViewModel @Inject constructor(
                 )
             }
         } catch (e: CancellationException) {
+            Log.w("SYNC_TEST", "ProductListViewModel.sync cancelled")
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e("SYNC_TEST", "ProductListViewModel.sync failed with exception", e)
             _ui.update {
                 it.copy(
                     message = "Sin conexión o sesión expirada: datos locales disponibles",

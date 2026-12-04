@@ -17,7 +17,7 @@ import java.util.UUID
 import javax.inject.Inject
 
 @HiltViewModel
-class ProductFormViewModel @Inject constructor(
+class                                                        ProductFormViewModel @Inject constructor(
     private val repository: ProductRepository,
     private val saveProduct: SaveProductUseCase
 ) : ViewModel() {

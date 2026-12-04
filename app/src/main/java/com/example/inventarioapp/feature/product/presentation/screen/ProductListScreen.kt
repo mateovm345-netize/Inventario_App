@@ -46,7 +46,6 @@ import com.example.inventarioapp.feature.product.presentation.composables.Produc
 import com.example.inventarioapp.feature.product.presentation.section.ProductListSection
 import com.example.inventarioapp.feature.product.presentation.viewmodel.ProductListViewModel
 
-/** Pantalla contenedora: conecta ViewModel, secciones y navegación. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProductListScreen(

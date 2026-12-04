@@ -15,7 +15,7 @@ android {
   compileSdk = 36
 
   defaultConfig {
-    applicationId = "com.aistudio.inventario.kxmpzq"
+    applicationId = "com.aistudio.inventarioapp.kxmzpq"
     minSdk = 24
     targetSdk = 36
     versionCode = 1
